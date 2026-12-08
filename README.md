@@ -63,7 +63,7 @@ You can also [download the starter vault](https://sriram-nallamalli.github.io/sp
 
 ## Obsidian plugin
 
-The plugin adds a **Bookshelf** view to Obsidian (ribbon icon or the command *Spines: Open bookshelf*). It follows your theme's colours and fonts and works on desktop and mobile.
+The plugin adds a **Bookshelf** view to Obsidian (ribbon icon or the command *Spines: Open bookshelf*). It follows your theme's colours and fonts and works on desktop and mobile. Requires Obsidian 1.8.7 or newer.
 
 ### Install with BRAT (recommended until it's in the community store)
 
@@ -154,7 +154,8 @@ npm install
 npm run dev:web        # web app on http://localhost:5173 with live rebuild
 npm run build          # dist/plugin (Obsidian) and dist/web (static site)
 npm test               # unit tests for the format, shelf logic and the plugin
-npm run check          # typecheck + tests + build
+npm run lint           # Obsidian's official plugin lint rules
+npm run check          # typecheck + lint + tests + build
 ```
 
 To try the plugin in a vault, build and copy `dist/plugin/*` into `<vault>/.obsidian/plugins/spines/`.

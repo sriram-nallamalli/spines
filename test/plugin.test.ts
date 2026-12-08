@@ -55,6 +55,15 @@ describe("Obsidian plugin", () => {
     expect(t).toContain("Nice.");
   });
 
+  it("edits notes and properties together without disturbing the frontmatter text", async () => {
+    await plugin.store.update("Books/Emma.md", { rating: 5, notes: "Changed my mind." });
+    const t = app.files.get("Books/Emma.md")!;
+    expect(t).toContain("rating: 5");
+    expect(t).toContain("custom: stays");
+    expect(t.trim().endsWith("Changed my mind.")).toBe(true);
+    expect(t).not.toContain("Nice.");
+  });
+
   it("creates notes in the books folder and trashes on delete", async () => {
     const b = await plugin.store.create({ title: "Piranesi", author: "Susanna Clarke" });
     expect(b.id).toBe("Books/Piranesi.md");

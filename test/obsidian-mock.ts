@@ -36,6 +36,9 @@ export class FakeApp {
   views = new Map<string, (leaf: unknown) => unknown>();
   leaves: { view: unknown; setViewState(s: { type: string }): Promise<void>; openFile(f: TFile): Promise<void> }[] = [];
   opened: string[] = [];
+  ls = new Map<string, unknown>();
+  loadLocalStorage = (k: string) => this.ls.get(k) ?? null;
+  saveLocalStorage = (k: string, v: unknown) => void this.ls.set(k, v);
   vault = {
     getMarkdownFiles: () => [...this.files.keys()].filter((p) => p.endsWith(".md")).map((p) => new TFile(p)),
     cachedRead: async (f: TFile) => this.files.get(f.path) ?? "",
@@ -44,6 +47,8 @@ export class FakeApp {
     createFolder: async () => undefined,
     process: async (f: TFile, fn: (t: string) => string) => void this.files.set(f.path, fn(this.files.get(f.path) ?? "")),
     getAbstractFileByPath: (p: string) => (this.files.has(p) ? new TFile(p) : null),
+    getFileByPath: (p: string) => (this.files.has(p) ? new TFile(p) : null),
+    getFolderByPath: (p: string) => ([...this.files.keys()].some((k) => k.startsWith(p + "/")) ? { path: p } : null),
     getResourcePath: (f: TFile) => `app://local/${f.path}`,
     on: () => ({}),
   };

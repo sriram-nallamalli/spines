@@ -41,7 +41,7 @@ export async function lookupBooks(fetchJson: JsonFetcher, query: string, limit =
     const isbns = Array.isArray(d.isbn) ? (d.isbn as string[]) : [];
     const isbn = (digits.length >= 10 ? digits : isbns.find((x) => x.length === 13) || isbns[0]) || undefined;
     return {
-      title: String(d.title || ""),
+      title: typeof d.title === "string" ? d.title : "",
       author: Array.isArray(d.author_name) ? (d.author_name as string[]).slice(0, 2).join(", ") : "",
       year: typeof d.first_publish_year === "number" ? d.first_publish_year : undefined,
       pages: typeof d.number_of_pages_median === "number" ? d.number_of_pages_median : undefined,

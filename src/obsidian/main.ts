@@ -51,7 +51,7 @@ class VaultBackend implements Backend {
   }
 
   private file(path: string): TFile {
-    const f = this.app.vault.getAbstractFileByPath(path);
+    const f = this.app.vault.getFileByPath(normalizePath(path));
     if (!(f instanceof TFile)) throw new Error(`Note not found: ${path}`);
     return f;
   }
@@ -61,11 +61,15 @@ class VaultBackend implements Backend {
   }
 
   async write(path: string, text: string) {
-    const f = this.app.vault.getAbstractFileByPath(path);
-    if (f instanceof TFile) return this.app.vault.modify(f, text);
-    const dir = path.split("/").slice(0, -1).join("/");
-    if (dir && !this.app.vault.getAbstractFileByPath(dir)) await this.app.vault.createFolder(dir);
-    await this.app.vault.create(path, text);
+    const p = normalizePath(path);
+    const f = this.app.vault.getFileByPath(p);
+    if (f) {
+      await this.app.vault.process(f, () => text);
+      return;
+    }
+    const dir = p.split("/").slice(0, -1).join("/");
+    if (dir && !this.app.vault.getFolderByPath(dir)) await this.app.vault.createFolder(dir);
+    await this.app.vault.create(p, text);
   }
 
   async update(path: string, fn: (t: string) => string) {
@@ -73,7 +77,7 @@ class VaultBackend implements Backend {
   }
 
   async patchProperties(path: string, patch: Partial<Book>) {
-    await this.app.fileManager.processFrontMatter(this.file(path), (fm) => applyToProperties(fm, patch));
+    await this.app.fileManager.processFrontMatter(this.file(path), (fm: Record<string, unknown>) => applyToProperties(fm, patch));
   }
 
   async remove(path: string) {
@@ -81,7 +85,7 @@ class VaultBackend implements Backend {
   }
 
   async exists(path: string) {
-    return !!this.app.vault.getAbstractFileByPath(path);
+    return !!this.app.vault.getAbstractFileByPath(normalizePath(path));
   }
 }
 
@@ -110,6 +114,13 @@ class ShelfView extends ItemView {
       lateDays: s.lateDays,
       themeClass: "is-obsidian",
       layer: this.contentEl.ownerDocument.body,
+      storage: {
+        get: (k) => {
+          const v: unknown = this.app.loadLocalStorage(k);
+          return typeof v === "string" ? v : null;
+        },
+        set: (k, v) => this.app.saveLocalStorage(k, v),
+      },
     });
   }
   override async onClose() {
@@ -127,11 +138,11 @@ export default class SpinesPlugin extends Plugin {
     const backend = new VaultBackend(this);
     this.store = new NoteStore(backend, "Obsidian vault", {
       requireTag: false,
-      lookup: (q) => lookupBooks(async (url) => (await requestUrl({ url })).json, q),
+      lookup: (q) => lookupBooks(async (url) => (await requestUrl({ url })).json as unknown, q),
       coverSrc: (b) => this.coverSrc(b),
       openNote: (b) => {
-        const f = this.app.vault.getAbstractFileByPath(b.id);
-        if (f instanceof TFile) this.app.workspace.getLeaf("tab").openFile(f);
+        const f = this.app.vault.getFileByPath(b.id);
+        if (f) void this.app.workspace.getLeaf("tab").openFile(f);
       },
     });
 
@@ -143,9 +154,9 @@ export default class SpinesPlugin extends Plugin {
     this.addCommand({ id: "check-owned", name: "Check if I already own a book", callback: async () => (await this.activate())?.handle?.focusCheck() });
     this.addCommand({ id: "create-base", name: "Create a Bases view of my books", callback: () => this.createBase() });
 
-    const reload = debounce(() => this.store.load(), 400, true);
+    const reload = debounce(() => void this.store.load(), 400, true);
     this.app.workspace.onLayoutReady(() => {
-      this.store.load();
+      void this.store.load();
       this.registerEvent(this.app.metadataCache.on("changed", reload));
       this.registerEvent(this.app.vault.on("delete", reload));
       this.registerEvent(this.app.vault.on("rename", reload));
@@ -226,7 +237,7 @@ class SpinesSettingTab extends PluginSettingTab {
         t.setPlaceholder("Books").setValue(s.folder).onChange(async (v) => {
           s.folder = normalizePath(v.trim() || "/").replace(/^\/$/, "");
           await save();
-          this.plugin.store.load();
+          await this.plugin.store.load();
         }),
       );
 
@@ -237,7 +248,7 @@ class SpinesSettingTab extends PluginSettingTab {
         t.setValue(s.anywhere).onChange(async (v) => {
           s.anywhere = v;
           await save();
-          this.plugin.store.load();
+          await this.plugin.store.load();
         }),
       );
 

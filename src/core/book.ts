@@ -97,18 +97,21 @@ function asDate(v: unknown): string | undefined {
 function asText(v: unknown): string {
   if (v == null) return "";
   if (Array.isArray(v)) return v.map(asText).filter(Boolean).join(", ");
-  return String(v).trim();
+  if (typeof v === "string") return v.trim();
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  if (v instanceof Date) return isNaN(+v) ? "" : v.toISOString().slice(0, 10);
+  return "";
 }
 
 function asNum(v: unknown): number | undefined {
   if (v === "" || v == null) return undefined;
-  const n = typeof v === "number" ? v : Number(String(v).replace(/[^\d.]/g, ""));
+  const n = typeof v === "number" ? v : typeof v === "string" ? Number(v.replace(/[^\d.]/g, "")) : NaN;
   return Number.isFinite(n) ? n : undefined;
 }
 
 /** Strip [[wikilink]] brackets for display, keep alias if present. */
 export function unlink(s: string): string {
-  return s.replace(/\[\[([^\]|]+)(\|([^\]]+))?\]\]/g, (_m, a, _b, alias) => alias || a);
+  return s.replace(/\[\[([^\]|]+)(\|([^\]]+))?\]\]/g, (_m: string, a: string, _b?: string, alias?: string) => alias || a);
 }
 
 function normStatus(v: unknown): Status {
@@ -209,9 +212,9 @@ export function applyToProperties(fm: Record<string, unknown>, b: Partial<Book>)
   if ("cover" in b) set(KEYS.cover, b.cover);
   if ("spine" in b) set(KEYS.spine, b.spine);
   if ("added" in b) set(KEYS.added, b.added);
-  const tags = fm.tags;
+  const tags: unknown = fm.tags;
   if (!hasBookTag(fm)) {
-    fm.tags = Array.isArray(tags) ? [...tags, BOOK_TAG] : typeof tags === "string" && tags ? [tags, BOOK_TAG] : [BOOK_TAG];
+    fm.tags = Array.isArray(tags) ? [...(tags as unknown[]), BOOK_TAG] : typeof tags === "string" && tags ? [tags, BOOK_TAG] : [BOOK_TAG];
   }
 }
 
@@ -264,6 +267,14 @@ export function parseNote(id: string, text: string, opts: { requireTag?: boolean
   if (opts.requireTag !== false && !hasBookTag(fm)) return null;
   const name = id.split("/").pop()?.replace(/\.md$/i, "") || "";
   return fromProperties(id, fm, body, name);
+}
+
+/** Replace only the body of a note, leaving its frontmatter text exactly as it was. */
+export function replaceBody(text: string, body: string): string {
+  const m = text.match(FM);
+  const head = m ? m[0].replace(/\s*$/, "\n") : "";
+  const b = body.trim();
+  return head + (b ? `\n${b}\n` : "");
 }
 
 /** Apply a patch to a full Markdown file, preserving unknown properties. */

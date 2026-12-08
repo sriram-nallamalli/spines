@@ -1,6 +1,20 @@
 /** Spine colours: from the `spine` property, else sampled from the cover, else a calm palette. */
 import type { Book } from "../core/book";
 import { hash } from "../core/shelf";
+import { getDoc } from "./dom";
+
+interface KeyValue {
+  get(key: string): string | null;
+  set(key: string, value: string): void;
+}
+let store: KeyValue | undefined;
+/** The host decides where the colour cache lives (localStorage on the web, the vault's storage in Obsidian). */
+export function setColorStorage(kv: KeyValue | undefined) {
+  if (kv && kv !== store) {
+    store = kv;
+    cache.clear();
+  }
+}
 
 export const PALETTE = ["#1f4d3a", "#8a2f3c", "#2b4166", "#9a6a22", "#4b3a2a", "#55663a", "#7d4a3a", "#2f5560", "#5e3a5a", "#a0522d", "#3d5a40", "#6a2c2c"];
 
@@ -17,7 +31,7 @@ const LS = "spines:colors:v1";
 function loadCache() {
   if (cache.size) return;
   try {
-    const raw = JSON.parse(localStorage.getItem(LS) || "{}") as Record<string, SpineColor>;
+    const raw = JSON.parse(store?.get(LS) || "{}") as Record<string, SpineColor>;
     for (const [k, v] of Object.entries(raw)) cache.set(k, v);
   } catch {
     /* storage unavailable */
@@ -29,7 +43,7 @@ function saveCache() {
     const o: Record<string, SpineColor> = {};
     let n = 0;
     for (const [k, v] of cache) if (v && n++ < 2000) o[k] = v;
-    localStorage.setItem(LS, JSON.stringify(o));
+    store?.set(LS, JSON.stringify(o));
   } catch {
     /* storage unavailable */
   }
@@ -56,7 +70,7 @@ export function fallbackColor(b: Book): SpineColor {
 
 /** Dominant colour + a contrasting accent, from a small downsample of the cover. */
 function sample(img: HTMLImageElement): SpineColor | null {
-  const c = document.createElement("canvas");
+  const c = getDoc().createElement("canvas");
   c.width = 24;
   c.height = 36;
   const x = c.getContext("2d", { willReadFrequently: true });

@@ -228,6 +228,8 @@
 .sp-spine {
   flex: none;
   position: relative;
+  height: var(--sp-h, 170px);
+  width: var(--sp-w, 32px);
   border: 1px solid rgba(0, 0, 0, 0.12);
   padding: 14px 0 12px;
   margin: 0;

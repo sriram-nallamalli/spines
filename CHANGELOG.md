@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 (2026-12-09)
+
+- Passes Obsidian's official plugin lint rules (eslint-plugin-obsidianmd) with no errors; CI now runs them.
+- Note edits in Obsidian go through Vault.process and FileManager.processFrontMatter only, so your frontmatter formatting is never rewritten.
+- Pop-out window support: elements, timers and focus use the active window.
+- UI preferences and the cover-colour cache use Obsidian's per-vault storage.
+- Requires Obsidian 1.8.7 or newer.
+
 ## 1.0.0 (2026-12-09)
 
 First public release.

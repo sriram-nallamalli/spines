@@ -1,4 +1,10 @@
 /** A tiny, safe DOM builder. Text is always set as text, never parsed as HTML. */
+
+/** The document to build in: Obsidian's active (possibly pop-out) window, else the page's document. */
+export function getDoc(): Document {
+  return (window as unknown as { activeDocument?: Document }).activeDocument ?? window.document;
+}
+const str = (v: unknown): string => (typeof v === "string" ? v : typeof v === "number" || typeof v === "boolean" ? String(v) : "");
 export type Child = Node | string | number | null | undefined | false | Child[];
 type Attrs = Record<string, unknown> & {
   class?: string | (string | false | null | undefined)[];
@@ -6,16 +12,16 @@ type Attrs = Record<string, unknown> & {
 };
 
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs | null = null, ...children: Child[]): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
+  const el = getDoc().createElement(tag);
   if (attrs) {
     for (const [k, v] of Object.entries(attrs)) {
       if (v === undefined || v === null || v === false) continue;
-      if (k === "class") el.className = Array.isArray(v) ? v.filter(Boolean).join(" ") : String(v);
+      if (k === "class") el.className = Array.isArray(v) ? v.filter(Boolean).map(str).join(" ") : str(v);
       else if (k === "style") for (const [p, val] of Object.entries(v as Record<string, string>)) val != null && el.style.setProperty(p, val);
       else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2).toLowerCase(), v as EventListener);
-      else if (k === "value" && "value" in el) (el as HTMLInputElement).value = String(v);
+      else if (k === "value" && "value" in el) (el as HTMLInputElement).value = str(v);
       else if (k === "checked" && "checked" in el) (el as HTMLInputElement).checked = !!v;
-      else el.setAttribute(k, v === true ? "" : String(v));
+      else el.setAttribute(k, v === true ? "" : str(v));
     }
   }
   append(el, children);
@@ -26,7 +32,7 @@ export function append(el: Node, children: Child[]): void {
   for (const c of children) {
     if (c === null || c === undefined || c === false) continue;
     if (Array.isArray(c)) append(el, c);
-    else el.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
+    else el.appendChild(typeof c === "string" || typeof c === "number" ? getDoc().createTextNode(String(c)) : c);
   }
 }
 
@@ -52,9 +58,9 @@ const ICONS: Record<string, string[]> = {
   book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z", "M4 19.5V21h16"],
 };
 
-export function icon(name: keyof typeof ICONS | string, size = 18): SVGSVGElement {
+export function icon(name: string, size = 18): SVGSVGElement {
   const NS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(NS, "svg");
+  const svg = getDoc().createElementNS(NS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("width", String(size));
   svg.setAttribute("height", String(size));
@@ -65,7 +71,7 @@ export function icon(name: keyof typeof ICONS | string, size = 18): SVGSVGElemen
   svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
   for (const d of ICONS[name] || []) {
-    const p = document.createElementNS(NS, "path");
+    const p = getDoc().createElementNS(NS, "path");
     p.setAttribute("d", d);
     svg.appendChild(p);
   }

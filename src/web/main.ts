@@ -162,7 +162,7 @@ async function open(src: Source, folder?: FolderBackend) {
   swap(app);
   const root = h("div");
   app.appendChild(root);
-  handle = mountSpines(root, store, { title: s.title, currency: s.currency, tools: tools(src) });
+  handle = mountSpines(root, store, { title: s.title, currency: s.currency, tools: tools(src), storage: { get: ls.get, set: ls.set } });
   window.scrollTo(0, 0);
   document.title = `${s.title} · Spines`;
 }

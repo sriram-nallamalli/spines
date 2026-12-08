@@ -3,7 +3,7 @@
  * Backends supply the files: an Obsidian vault, a folder on disk opened in the
  * browser, or a library kept in the browser itself.
  */
-import { Book, fileNameFor, newBook, parseNote, patchNote, serializeBook } from "./book";
+import { Book, fileNameFor, newBook, parseNote, patchNote, replaceBody, serializeBook } from "./book";
 import type { LookupResult } from "./lookup";
 
 export interface Backend {
@@ -113,8 +113,12 @@ export class NoteStore implements Store {
     if (i < 0) return;
     this.books = this.books.map((b) => (b.id === id ? { ...b, ...patch, id } : b));
     this.emit();
-    if (this.backend.patchProperties && !("notes" in patch)) await this.backend.patchProperties(id, patch);
-    else if (this.backend.update) await this.backend.update(id, (t) => patchNote(t, patch));
+    if (this.backend.patchProperties && this.backend.update) {
+      // Obsidian: properties through processFrontMatter, body through process.
+      const { notes, ...props } = patch;
+      if (Object.keys(props).length) await this.backend.patchProperties(id, props);
+      if ("notes" in patch) await this.backend.update(id, (t) => replaceBody(t, notes || ""));
+    } else if (this.backend.update) await this.backend.update(id, (t) => patchNote(t, patch));
     else await this.backend.write(id, patchNote(await this.backend.read(id), patch));
   }
 

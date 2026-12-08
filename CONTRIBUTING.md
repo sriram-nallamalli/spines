@@ -19,7 +19,7 @@ Before opening a pull request, run:
 npm run check
 ```
 
-That runs the typechecker, the tests and both builds. CI runs the same thing.
+That runs the typechecker, Obsidian's plugin lint rules (`eslint-plugin-obsidianmd`), the tests and both builds. CI runs the same thing.
 
 ## Ground rules
 

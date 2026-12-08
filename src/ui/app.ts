@@ -6,7 +6,7 @@ import { Book, STATUS_LABEL, Status, isDate, today } from "../core/book";
 import type { LookupResult } from "../core/lookup";
 import { SORTS, SortKey, daysSince, findMatches, hash, key, lent, listText, niceDate, owned, parseList, sameTitle, searchBooks, sortBooks, stats, wishlist } from "../core/shelf";
 import type { Store } from "../core/store";
-import { cachedColor, coverColor, fallbackColor } from "./color";
+import { cachedColor, coverColor, fallbackColor, setColorStorage } from "./color";
 import { Child, append, clear, h, icon, swap } from "./dom";
 
 export interface SpinesOptions {
@@ -22,6 +22,13 @@ export interface SpinesOptions {
   tools?: () => Child;
   /** Lent books older than this many days are highlighted. */
   lateDays?: number;
+  /** Where small UI preferences and the cover-colour cache are kept. */
+  storage?: KeyValue;
+}
+
+export interface KeyValue {
+  get(key: string): string | null;
+  set(key: string, value: string): void;
 }
 
 type Tab = "books" | "lent" | "wishlist";
@@ -44,20 +51,16 @@ export function mountSpines(root: HTMLElement, store: Store, options: SpinesOpti
   let sort: SortKey = "title";
   let search = "";
   let lastDeleted: Book | null = null;
+  const kv = opts.storage;
   try {
-    const p = JSON.parse(localStorage.getItem(PREFS) || "{}");
+    const p = JSON.parse(kv?.get(PREFS) || "{}") as { sort?: SortKey; filter?: Filter };
     if (p.sort) sort = p.sort;
     if (p.filter) filter = p.filter;
   } catch {
     /* ignore */
   }
-  const savePrefs = () => {
-    try {
-      localStorage.setItem(PREFS, JSON.stringify({ sort, filter }));
-    } catch {
-      /* ignore */
-    }
-  };
+  const savePrefs = () => kv?.set(PREFS, JSON.stringify({ sort, filter }));
+  setColorStorage(kv);
 
   const doc = root.ownerDocument;
   const layerHost = () => opts.layer || doc.body;
@@ -98,16 +101,22 @@ export function mountSpines(root: HTMLElement, store: Store, options: SpinesOpti
   };
   const stars = (n: number) => (n ? h("span", { class: "sp-stars", "aria-label": `${n} of 5 stars` }, "★".repeat(n) + "☆".repeat(5 - n)) : null);
   const pill = (text: string, kind = "") => h("span", { class: `sp-pill ${kind}` }, text);
-  const btn = (label: Child, on: () => void, kind = "", extra: Record<string, unknown> = {}) => h("button", { type: "button", class: `sp-btn ${kind}`, onclick: on, ...extra }, label);
+  const btn = (label: Child, on: () => unknown, kind = "", extra: Record<string, unknown> = {}) =>
+    h("button", { type: "button", class: `sp-btn ${kind}`, onclick: () => void on(), ...extra }, label);
 
-  async function act(p: Promise<unknown>, ok?: string) {
-    try {
-      await p;
-      if (ok) toast(ok);
-    } catch (e) {
-      console.error("[Spines]", e);
-      toast("Couldn't save that change. " + (e instanceof Error ? e.message : ""));
-    }
+  /** Run a store change; report success or failure, then run `after`. */
+  function act(p: Promise<unknown>, ok?: string, after?: () => void): void {
+    const run = async () => {
+      try {
+        await p;
+        if (ok) toast(ok);
+        after?.();
+      } catch (e) {
+        console.error("[Spines]", e);
+        toast("Couldn't save that change. " + (e instanceof Error ? e.message : ""));
+      }
+    };
+    void run();
   }
 
   function coverSrc(b: Book): string | null {
@@ -173,14 +182,14 @@ export function mountSpines(root: HTMLElement, store: Store, options: SpinesOpti
             type: "button",
             role: "listitem",
             class: ["sp-spine", b.status === "read" && "read", b.lentTo && "lent"],
-            style: { height: `${H}px`, width: `${W}px`, "--bg": col.bg, "--ink": col.ink, "--band": col.band },
+            style: { "--sp-h": `${H}px`, "--sp-w": `${W}px`, "--bg": col.bg, "--ink": col.ink, "--band": col.band },
             title: `${b.title}${b.author ? " by " + b.author : ""}${b.lentTo ? ` (with ${b.lentTo})` : ""}`,
             onclick: () => openBook(b.id),
           },
           h("span", null, b.title.split(":")[0]),
         );
         if (src && !b.spine && !cachedColor(src))
-          coverColor(src).then((c) => {
+          void coverColor(src).then((c) => {
             if (c) {
               el.style.setProperty("--bg", c.bg);
               el.style.setProperty("--ink", c.ink);
@@ -348,20 +357,20 @@ export function mountSpines(root: HTMLElement, store: Store, options: SpinesOpti
   }
 
   // ---------- actions ----------
-  function setStatus(b: Book, s: Status) {
+  function setStatus(b: Book, s: Status, after?: () => void) {
     const patch: Partial<Book> = { status: s };
     if (s === "read" && !b.finished) patch.finished = today();
     if (s !== "to-read" && s !== "wishlist" && !b.started) patch.started = today();
-    return act(store.update(b.id, patch));
+    act(store.update(b.id, patch), undefined, after);
   }
 
   function giveBack(b: Book) {
     const who = b.lentTo;
-    act(store.update(b.id, { loans: [...b.loans, { to: b.lentTo || "", on: b.lentOn, back: today() }], lentTo: undefined, lentOn: undefined }), `"${b.title}" is back from ${who}.`).then(() => refreshSheet(b.id));
+    act(store.update(b.id, { loans: [...b.loans, { to: b.lentTo || "", on: b.lentOn, back: today() }], lentTo: undefined, lentOn: undefined }), `"${b.title}" is back from ${who}.`, () => refreshSheet(b.id));
   }
 
   function bought(b: Book) {
-    act(store.update(b.id, { status: "to-read", priority: undefined, price: undefined, added: today() }), `"${b.title}" moved to your shelf.`).then(() => sheet && closeSheet());
+    act(store.update(b.id, { status: "to-read", priority: undefined, price: undefined, added: today() }), `"${b.title}" moved to your shelf.`, () => closeSheet());
   }
 
   function delBtn(b: Book, label = "Delete") {
@@ -373,7 +382,7 @@ export function mountSpines(root: HTMLElement, store: Store, options: SpinesOpti
           armed = true;
           el.classList.add("armed");
           el.lastChild!.textContent = "Tap again to delete";
-          setTimeout(() => {
+          window.setTimeout(() => {
             armed = false;
             el.classList.remove("armed");
             if (el.lastChild) el.lastChild.textContent = label;
@@ -382,7 +391,7 @@ export function mountSpines(root: HTMLElement, store: Store, options: SpinesOpti
         }
         lastDeleted = { ...b };
         closeSheet();
-        act(store.remove(b.id)).then(() => toast(`Deleted "${b.title}".`, () => undo()));
+        act(store.remove(b.id), undefined, () => toast(`Deleted "${b.title}".`, () => undo()));
       },
       "sm danger",
     );
@@ -428,14 +437,14 @@ export function mountSpines(root: HTMLElement, store: Store, options: SpinesOpti
     });
     layerHost().appendChild(ov);
     sheet = { el: ov, id: idForRefresh };
-    setTimeout(() => (panel.querySelector("input:not([type=file]),textarea,select,button") as HTMLElement | null)?.focus(), 30);
+    window.setTimeout(() => panel.querySelector<HTMLElement>("input:not([type=file]),textarea,select,button")?.focus(), 30);
   }
 
   function closeSheet(restore = true) {
     if (!sheet) return;
     sheet.el.remove();
     sheet = null;
-    if (restore && lastFocus instanceof HTMLElement) lastFocus.focus();
+    if (restore) (lastFocus as HTMLElement | null)?.focus?.();
   }
 
   function refreshSheet(id: string) {
@@ -448,7 +457,7 @@ export function mountSpines(root: HTMLElement, store: Store, options: SpinesOpti
     toastEl?.remove();
     toastEl = h("div", { class: ["spines-layer sp-toast", opts.themeClass || ""], role: "status" }, h("span", null, msg), onUndo ? h("button", { type: "button", onclick: () => (toastEl?.remove(), onUndo()) }, icon("undo", 15), "Undo") : null);
     layerHost().appendChild(toastEl);
-    clearTimeout(toastTimer);
+    window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => toastEl?.remove(), onUndo ? 8000 : 3500);
   }
 
@@ -472,13 +481,13 @@ export function mountSpines(root: HTMLElement, store: Store, options: SpinesOpti
       "div",
       { class: "sp-starsin", role: "group", "aria-label": "Rating" },
       [1, 2, 3, 4, 5].map((i) =>
-        h("button", { type: "button", class: i <= b.rating ? "on" : "", "aria-label": `${i} star${i > 1 ? "s" : ""}`, onclick: () => act(store.update(b.id, { rating: b.rating === i ? 0 : i })).then(() => refreshSheet(b.id)) }, "★"),
+        h("button", { type: "button", class: i <= b.rating ? "on" : "", "aria-label": `${i} star${i > 1 ? "s" : ""}`, onclick: () => act(store.update(b.id, { rating: b.rating === i ? 0 : i }), undefined, () => refreshSheet(b.id)) }, "★"),
       ),
     );
     const statusRow = h(
       "div",
       { class: "sp-seg", role: "group", "aria-label": "Status" },
-      (["to-read", "reading", "read"] as Status[]).map((s) => h("button", { type: "button", "aria-pressed": String(b.status === s), onclick: () => setStatus(b, s).then(() => refreshSheet(b.id)) }, STATUS_LABEL[s])),
+      (["to-read", "reading", "read"] as Status[]).map((s) => h("button", { type: "button", "aria-pressed": String(b.status === s), onclick: () => setStatus(b, s, () => refreshSheet(b.id)) }, STATUS_LABEL[s])),
     );
 
     let lendBox: Child = null;
@@ -490,7 +499,7 @@ export function mountSpines(root: HTMLElement, store: Store, options: SpinesOpti
         const go = () => {
           const n = who.value.trim();
           if (!n) return who.focus();
-          act(store.update(b.id, { lentTo: n, lentOn: today() }), `Lent "${b.title}" to ${n}.`).then(() => refreshSheet(b.id));
+          act(store.update(b.id, { lentTo: n, lentOn: today() }), `Lent "${b.title}" to ${n}.`, () => refreshSheet(b.id));
         };
         who.addEventListener("keydown", (e) => e.key === "Enter" && go());
         lendBox = h("div", { class: "sp-box" }, h("b", null, "Lend this book"), h("div", { class: "sp-inline" }, who, btn("Lend", go, "pri")));
@@ -615,7 +624,12 @@ export function mountSpines(root: HTMLElement, store: Store, options: SpinesOpti
           x.cover ? h("img", { src: x.cover.replace("-L.jpg", "-S.jpg"), alt: "", loading: "lazy" }) : h("span", { class: "sp-result-ph" }),
           h("span", null, h("b", null, x.title), h("small", null, [x.author, x.year].filter(Boolean).join(" · "))),
         );
-      q.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), run()));
+      q.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          void run();
+        }
+      });
       lookupBox = h("div", { class: "sp-box" }, h("b", null, "Find it on Open Library"), h("p", { class: "sp-note" }, "Fills in author, pages, ISBN and cover."), h("div", { class: "sp-inline" }, q, btn([icon("search", 15), "Search"], run, "sm")), res);
     }
 
@@ -669,7 +683,7 @@ export function mountSpines(root: HTMLElement, store: Store, options: SpinesOpti
         });
         if (old?.lentTo && old.lentTo !== lentTo) p.loans = [...old.loans, { to: old.lentTo, on: old.lentOn, back: today() }];
       }
-      if (old) act(store.update(old.id, p), "Saved.").then(() => openBook(old.id));
+      if (old) act(store.update(old.id, p), "Saved.", () => openBook(old.id));
       else
         act(
           store.create(p).then((nb) => {
