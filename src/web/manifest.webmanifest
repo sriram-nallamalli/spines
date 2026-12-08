@@ -1,0 +1,10 @@
+{
+  "name": "Spines",
+  "short_name": "Spines",
+  "description": "A bookshelf in plain Markdown.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3eadb",
+  "theme_color": "#1f4d3a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

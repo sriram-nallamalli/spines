@@ -1,0 +1,10 @@
+{
+  "id": "spines",
+  "name": "Spines",
+  "version": "1.0.0",
+  "minAppVersion": "1.7.2",
+  "description": "A cozy bookshelf for the books you own, read, lend and want. Every book is a plain Markdown note.",
+  "author": "Sriram Nallamalli",
+  "authorUrl": "https://github.com/sriram-nallamalli",
+  "isDesktopOnly": false
+}

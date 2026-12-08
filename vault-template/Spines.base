@@ -1,0 +1,85 @@
+# Spines: a Bases view of your book notes.
+# Works with any note tagged #book. Open this file in Obsidian 1.9+ with the Bases core plugin on.
+filters:
+  and:
+    - file.hasTag("book")
+formulas:
+  progress: 'if(pages && page, (page / pages * 100).round(0) + "%", "")'
+properties:
+  formula.progress:
+    displayName: Progress
+  lent_to:
+    displayName: Lent to
+  lent_on:
+    displayName: Lent on
+views:
+  - type: cards
+    name: Shelf
+    filters:
+      and:
+        - 'status != "wishlist"'
+    order:
+      - title
+      - author
+      - status
+      - rating
+    image: note.cover
+    imageFit: cover
+    imageAspectRatio: 1.5
+    cardSize: 160
+  - type: table
+    name: Reading now
+    filters:
+      and:
+        - 'status == "reading"'
+    order:
+      - file.name
+      - author
+      - page
+      - pages
+      - formula.progress
+      - started
+  - type: table
+    name: To read
+    filters:
+      and:
+        - 'status == "to-read"'
+    order:
+      - file.name
+      - author
+      - genre
+      - pages
+      - added
+  - type: table
+    name: Read
+    filters:
+      and:
+        - 'status == "read"'
+    order:
+      - file.name
+      - author
+      - rating
+      - finished
+  - type: table
+    name: Lent out
+    filters:
+      and:
+        - file.hasProperty("lent_to")
+    order:
+      - lent_to
+      - file.name
+      - lent_on
+  - type: cards
+    name: Wishlist
+    filters:
+      and:
+        - 'status == "wishlist"'
+    order:
+      - title
+      - author
+      - priority
+      - price
+    image: note.cover
+    imageFit: cover
+    imageAspectRatio: 1.5
+    cardSize: 160

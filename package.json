@@ -1,0 +1,30 @@
+{
+  "name": "spines",
+  "version": "1.0.0",
+  "description": "A cozy home-library tracker for your books, stored as plain Markdown notes. Works as an Obsidian plugin and a web app.",
+  "license": "MIT",
+  "author": "Sriram Nallamalli",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:web": "node scripts/build.mjs web --watch --serve",
+    "build": "node scripts/build.mjs all",
+    "build:plugin": "node scripts/build.mjs plugin",
+    "build:web": "node scripts/build.mjs web",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.24.2",
+    "jsdom": "^25.0.1",
+    "obsidian": "^1.16.0",
+    "typescript": "5.6",
+    "vitest": "^2.1.9"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "yaml": "^2.9.1"
+  }
+}

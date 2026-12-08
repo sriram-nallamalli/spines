@@ -1,0 +1,9 @@
+/* Obsidian view container */
+.workspace-leaf-content[data-type="spines-shelf"] .view-content.spines-view {
+  padding: 0;
+  overflow-y: auto;
+  position: relative;
+}
+.spines-view .spines {
+  font-size: var(--font-text-size, 16px);
+}

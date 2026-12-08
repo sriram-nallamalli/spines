@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spines · a bookshelf in plain Markdown</title>
+    <meta name="description" content="Track the books you own, read, lend and want. Every book is a plain Markdown note that works with Obsidian." />
+    <meta property="og:title" content="Spines · a bookshelf in plain Markdown" />
+    <meta property="og:description" content="Track the books you own, read, lend and want. Every book is a plain Markdown note that works with Obsidian." />
+    <meta property="og:image" content="https://sriram-nallamalli.github.io/spines/og.png" />
+    <meta name="theme-color" content="#1f4d3a" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body class="spines-vars">
+    <header class="web-top">
+      <a class="web-brand" href="./" aria-label="Spines home">
+        <img src="icon.svg" alt="" width="28" height="28" />
+        <span>Spines</span>
+      </a>
+      <span id="source" class="web-source"></span>
+      <button id="switch" type="button" class="sp-btn sm" hidden>Switch library</button>
+      <a class="web-gh" href="https://github.com/sriram-nallamalli/spines" aria-label="Spines on GitHub">GitHub</a>
+    </header>
+    <main id="app" class="spines-host"><p class="web-loading">Opening your shelf…</p></main>
+    <footer class="web-foot">
+      <span>Spines is free and open source (MIT).</span>
+      <span>Book data and covers from <a href="https://openlibrary.org">Open Library</a>.</span>
+      <span>Your books never leave your device.</span>
+    </footer>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
