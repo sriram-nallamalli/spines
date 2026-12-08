@@ -3,6 +3,8 @@ name: Release plugin
 on:
   push:
     tags: ["*.*.*"]
+  release:
+    types: [published]
 
 permissions:
   contents: write
@@ -22,12 +24,16 @@ jobs:
         run: |
           test "$(node -p "require('./manifest.json').version")" = "${GITHUB_REF_NAME}"
           test "$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
-      - name: Create release
+      - name: Create the release or attach files to it
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          notes=$(awk "/^## ${GITHUB_REF_NAME} /{f=1;next} /^## /{f=0} f" CHANGELOG.md)
-          gh release create "$GITHUB_REF_NAME" \
-            --title "Spines $GITHUB_REF_NAME" \
-            --notes "${notes:-See CHANGELOG.md}" \
-            dist/plugin/main.js dist/plugin/manifest.json dist/plugin/styles.css
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/plugin/main.js dist/plugin/manifest.json dist/plugin/styles.css --clobber
+          else
+            notes=$(awk "/^## ${GITHUB_REF_NAME} /{f=1;next} /^## /{f=0} f" CHANGELOG.md)
+            gh release create "$GITHUB_REF_NAME" \
+              --title "Spines $GITHUB_REF_NAME" \
+              --notes "${notes:-See CHANGELOG.md}" \
+              dist/plugin/main.js dist/plugin/manifest.json dist/plugin/styles.css
+          fi
